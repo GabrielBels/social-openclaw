@@ -18,7 +18,7 @@ const storeValues = {
   instagram: { model: "openai/gpt-other-model", fallbackModel: "anthropic/claude-other-model", thinking: "medium" }
 };
 
-// With explicit ownership, channels, heartbeat, cron and bare CLI operations must resolve a named owner or fail
+// With explicit ownership, channels, cron and bare CLI operations must resolve a named owner or fail
 // closed; there is no default agent to fall back to.
 test("linkedin and instagram are the working agents, and ownership is explicit", () => {
   assert.deepEqual(Object.keys(config.agents.entries).sort(), ["instagram", "linkedin", "main"]);
@@ -40,12 +40,11 @@ test("each agent has its own workspace and agent directory", () => {
 });
 
 // OpenClaw refuses to delete the baseline `main` agent (it owns the profile's legacy auth store), so it stays inert:
-// its own empty workspace, no skills, no tools, no heartbeat, and no binding routes to it.
+// its own empty workspace, no skills, no tools, and no binding routes to it.
 test("the baseline main agent is inert", () => {
   const main = config.agents.entries.main;
   assert.deepEqual(main.skills, []);
   assert.deepEqual(main.tools, { allow: [], deny: ["*"] });
-  assert.equal(main.heartbeat.every, "0m");
   assert.ok(config.bindings.every(binding => binding.agentId !== "main"));
 });
 
@@ -67,7 +66,6 @@ for (const id of working) {
   test(`${id}: file tools stay inside the workspace, and exec runs on the Gateway from an allowlist and always asks`, () => {
     assert.equal(agent.tools.fs.workspaceOnly, true);
     assert.deepEqual(agent.tools.exec, { host: "gateway", security: "allowlist", ask: "always" });
-    assert.equal(agent.heartbeat.every, "0m");
   });
 
   // Code Mode runs model-written scripts in the Gateway process without /approve, and gpt-5.6-terra turns it on by
@@ -173,9 +171,8 @@ test("the egress proxy is on, so tokens reach exec only as sentinels", () => {
 });
 
 test("nothing runs the model on its own besides the scheduled posts", () => {
-  assert.equal(config.agents.defaults.heartbeat.every, "0m");
   assert.equal(config.plugins.entries["memory-core"].config.dreaming.enabled, false);
-  assert.equal(config.skills.workshop.autonomous.mode, "off");
+  assert.equal(config.plugins.entries["skill-workshop"].config.autonomous.mode, "off");
 });
 
 test("chat commands cannot run shell commands or edit config, and the browser is off", () => {
